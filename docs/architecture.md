@@ -12,7 +12,7 @@ flowchart TD
  Preview --> Review[Student edits and approves]
  Review --> Profile[(Profile)]
  Profile --> Jobs
- Ask --> KB[Retrieve four passages and bounded memory]
+ Ask --> KB[Retrieve up to five passages and bounded memory]
  KB --> Model[Gemini answer and sentiment]
  Model --> Check[Validate citation IDs]
  Jobs --> MCP[Alumnx search tools]

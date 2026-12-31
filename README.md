@@ -1,139 +1,99 @@
 # Alumnx Compass
 
-[Open the live app](https://alumnx-compass-six.vercel.app) · [Architecture](docs/architecture.md) · [API specification](docs/openapi.json)
+**A career assistant for students exploring Alumnx programs and their next role.**
 
-Compass answers program questions with citations, matches resumes to Alumnx jobs and measures AI quality using Langfuse traces. The student portal uses Supabase authentication. Analytics run locally on the desktop.
+[**Open the live demo ↗**](https://alumnx-compass-six.vercel.app/) · [Product tour](#product-tour) · [Architecture](#architecture) · [Setup guide](docs/setup.md) · [API reference](docs/openapi.json)
 
-## Build the interface
+![Compass workspace with shortcuts for program questions, résumé review and job search](docs/screenshots/workspace.png)
 
-Use Node.js 24 and Python 3.12. Follow the environment setup below and build the React interface before starting FastAPI.
+The live student portal requires a verified account. The screenshots show a desktop session with sample conversations and a synthetic résumé. Analytics and the evaluation lab are available to the desktop owner only.
 
-```powershell
-cd frontend
-npm ci
-npm run build
-cd ..
+## Product tour
+
+### Ask a follow-up and check the source
+
+Start with **“What will I build in the AI FDE Accelerator?”** Then ask **“Which of those projects could I show in a portfolio?”** Compass uses conversation history to interpret the follow-up and searches the program guide for evidence. It checks citation IDs and quoted text against the retrieved passages.
+
+### Review a résumé before sharing it
+
+Upload a PDF or DOCX, correct extracted skills and experience, and remove personal details before matching. Students can also search by keyword without sending a profile.
+
+![Editable résumé preview with a synthetic Python developer profile](docs/screenshots/resume.png)
+
+### Compare roles and see the gaps
+
+The job board shows which requirements a candidate meets and which skills still need evidence. Filter by location or coverage, then select two roles to compare. **Coverage measures documented requirements, not the probability of getting hired.**
+
+![Job board with skill coverage, experience checks and filters](docs/screenshots/jobs.png)
+
+<details>
+<summary><strong>View the side-by-side role comparison</strong></summary>
+
+![Comparison of AI automation and AI engineering roles for the same sample profile](docs/screenshots/comparison.png)
+
+</details>
+
+## Architecture
+
+```mermaid
+flowchart TD
+    UI["React student portal"] --> API["FastAPI · identity and ownership checks"]
+    API <--> Auth["Supabase Auth"]
+    API <--> DB[("PostgreSQL · conversations, profiles and passages")]
+    API --> Search["Program questions · hybrid retrieval"]
+    Search --> Lex["BM25 keyword search"]
+    Search --> Vec["BGE vector search"]
+    Lex --> Fuse["Rank fusion · up to five passages"]
+    Vec --> Fuse
+    Fuse --> Model["Gemini · answer with evidence"]
+    Model --> Check["Verify citations and quotes"]
+    API --> Jobs["Keyword or reviewed profile"]
+    Jobs --> MCP["Alumnx Jobs MCP"]
+    MCP --> Rank["Rank roles and explain skill gaps"]
+    Check --> Result["Answer or job cards"]
+    Rank --> Result
+    API -.-> LF["Langfuse · trace metadata"]
+    LF -.-> Lab["Desktop evaluation lab"]
+    Labels["Local benchmark labels"] --> Lab
+    classDef primary fill:#103d36,stroke:#103d36,color:#fff
+    classDef accent fill:#d6fae8,stroke:#28765f,color:#103d36
+    class UI,API,Lab primary
+    class Fuse,Rank,Check accent
 ```
 
-## Open the app
+Conversation history helps resolve follow-ups. Only retrieved documents count as source evidence. The backend checks access to each conversation before reading or writing it.
 
-On the configured Windows machine, double-click **Start Compass.cmd**. Leave its terminal open until you finish. Close it to stop the server. It starts a personal admin session on a random loopback port, opens your browser and uses the existing encrypted settings. The personal launcher requires no sign-in. Do not share the launch URL, expose the desktop process, or use the desktop entry point on a hosting service.
+[Service design and data model](docs/architecture.md) · [Database schema](db/supabase.sql) · [Ranking implementation](app/matching.py)
 
-On another machine, follow the environment setup below. Use a fresh .env with the project URL and publishable key, and set your secrets separately. The archive excludes all credentials and installed dependencies. To use the Windows encrypted forms, run Connect Compass.cmd and Connect Jobs.cmd. The forms are configured for this Alumnx project. Leave encrypted variables empty in .env to use their saved values.
+## How quality is measured
 
-For student sign-in, run **Student Login.cmd** and keep the terminal open. For local development configure Supabase authentication redirects for http://localhost:3000. Use a verified account. The default mail service limits delivery to team members. Keep ADMIN_IDS empty for desktop-only analytics. The app runs locally and still needs internet access for Supabase, Gemini and live jobs.
+The desktop lab joins Langfuse trace timings with locally stored benchmark labels. The checks are deliberately narrow so reviewers can reproduce and interpret them.
 
-Restart FastAPI after building. The application and API use the same origin.
+| Metric | What the benchmark checks |
+| --- | --- |
+| Retrieval accuracy | Did an expected page appear in the top five passages? |
+| Groundedness | Did the reference phrase occur in both the answer and a verified quote? |
+| Hallucination rate | How often did the assistant answer an out-of-scope question instead of abstaining? |
+| Response latency | What were the median and 95th percentile pipeline durations? |
+| Job quality | How many top-five roles met the coverage threshold with no known experience gap? |
 
-Select **Explore programs** to ask a cited question, the paperclip to preview a resume, and **Save & find jobs** to send reviewed fields. The briefcase button switches to keyword search. Check **Job matches** for saved results. Ratings and usage appear in **Analytics** after refresh.
+[Retrieval development results](docs/retrieval.md) · [Benchmark procedure and limitations](docs/setup.md#desktop-evaluation-lab)
 
-FastAPI service for the Alumnx AI FDE challenge. Python 3.12. Start with synthetic data. Local mode persists to SQLite and shows source excerpts without credentials.
+## Run locally
 
-## Run on Windows
-
-From this directory in PowerShell, use a clean virtual environment.
+Use Python 3.12 and Node.js 24. Start in a fresh clone with no production credentials or database connection configured. The following PowerShell commands build the interface and run the synthetic tests.
 
 ```powershell
+git clone https://github.com/ekanathan246-maker/alumnx-compass.git
+cd alumnx-compass
 python -m venv .venv
-.venv\Scripts\python -m pip install -r requirements-ai.txt
-$env:COMPASS_MODE='local'
-$env:COMPASS_HYBRID='1'
-.venv\Scripts\python -m app.ingest "$HOME\Downloads\Alumnx-AI-Labs-Overview.pdf"
-.venv\Scripts\python -m unittest discover -s tests -v
-.venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+.\.venv\Scripts\python.exe -m pip install -r requirements-ai.txt
+npm --prefix frontend ci
+npm --prefix frontend run build
+$env:COMPASS_MODE = "local"
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-Open http://127.0.0.1:8000/docs and choose Authorize. Enter student for chat or admin for reports. The second test student uses second. These public test credentials must never be exposed outside loopback. The knowledge PDF and credentials are intentionally excluded.
+Follow the [setup guide](docs/setup.md#run-on-windows) to ingest an authorized copy of the Alumnx guide and start the API. For the authenticated portal, see [server setup](docs/setup.md#server-setup). Credentials, source PDFs and local evaluation records are excluded from this repository.
 
-## API tour
-
-All paths except health use a bearer token. See [OpenAPI](docs/openapi.json) for request fields. Run the browser frontend through a same-origin proxy.
-
-| Method | Path | Purpose |
-| --- | --- | --- |
-| GET | /health | Passage count and configuration flags |
-| POST, GET | /v1/conversations | Create with a title or list own threads |
-| DELETE | /v1/conversations/{cid} | Remove thread, turns, ratings and usage |
-| POST, GET | /v1/conversations/{cid}/messages | Send a turn or read the timeline |
-| GET | /v1/conversations/{cid}/usage | Token and known cost totals |
-| PUT | /v1/messages/{tid}/feedback | Set rating to happy, neutral or not_happy |
-| POST | /v1/resumes/preview | Multipart file, readable PDF or DOCX up to 5 MB |
-| GET, PUT, DELETE | /v1/profile | Read, approve or erase professional fields |
-| GET | /v1/admin/analytics | Aggregate totals and sentiment, optional cid filter |
-
-Create a conversation with `{"title":"Course questions"}`. Copy its id into cid. Send the following message.
-
-```json
-{"request_id":"28a06ccc-3f93-4767-a8da-95f622a32ce6","action":"ask","text":"What is the AI Accelerator?"}
-```
-
-Use a fresh UUID per new message. Reuse it for retries. Changed inputs with the same UUID return 409. Each turn contains an answer, evidence, usage and stage events. A 404 also covers another user's thread.
-
-For job search, choose action keyword with a short role as text. For resume search, preview a file, review the four arrays, remove personal details, PUT the corrected JSON to /v1/profile and send action resume with text "Find jobs". Only explicitly approved profile data goes to resume search. Profile deletion leaves prior job cards in history. Delete the conversation to erase those too.
-
-## Server setup
-
-1. Start a fresh PostgreSQL database. Apply db/supabase.sql in one transaction using the dedicated backend owner. Keep tables in a non-exposed schema with that schema on the connection search path. RLS denies direct client access. The owner bypasses RLS and the API enforces ownership. Never expose its connection string.
-2. If .env is absent, copy .env.example to .env. Remove the local shell override with `Remove-Item Env:COMPASS_MODE -ErrorAction SilentlyContinue`. Set server mode, a TLS database URL, Supabase project URL, anon key and comma-separated administrator user IDs. The frontend supplies the Supabase access token. Startup requires the schema to be installed separately.
-3. Set GEMINI_API_KEY and GEMINI_MODEL. Enter current input and output USD prices per million tokens. Gemini 3.1 Flash-Lite defaults to a standard text estimate of $0.25 input and $1.50 output per million tokens when both rates are blank. Other models require explicit rates. Actual billing depends on credits and tier. This simplified estimate uses prompt tokens and total minus prompt tokens. It does not model pricing tiers or caching discounts.
-4. Set ALUMNX_MCP_URL privately. Disable outbound URL logging in the host and SDK. Verify both searches against the personal portal before demo. The adapter expects one string argument and structured jobs, JSON or numbered Alumnx listings. Unknown formats return 502. Only search tools are selected.
-5. Set COMPASS_HYBRID=1 and install requirements-ai.txt. First use downloads BAAI/bge-small-en-v1.5. The provisioned Compass project is already indexed. Do not rerun its migration. Only ingest on a new database or when replacing the entire knowledge base.
-6. Run python -m app.check_live for one potentially billable Gemini request. Its temporary database writes roll back. This checks retrieval and generation, not Supabase sign-in. Run the API and use a real Supabase user token to verify ownership before deployment.
-
-## Intelligence layer
-
-GET, PUT and DELETE /v1/conversations/{cid}/memory read, replace and clear the pinned goal and preference. Example body:
-
-```json
-{"goal":"Prepare for an entry-level AI role","preference":"Give short answers in English"}
-```
-
-Reset excludes prior turns from future prompts. The transcript remains until conversation deletion. The current prompt uses up to four recent questions and answers, two older relevant exchanges from the latest 100 and a topic anchor for follow-ups. These are context, never source evidence.
-
-The index combines BM25 with phrase boosts and BGE cosine similarity using weighted reciprocal rank fusion. The first three results favor different pages. Five passages go to Gemini. A returned answer must have known source IDs and matching verbatim snippets. These checks cannot prove every claim. Without Gemini, the service labels retrieval previews. Do not use real private data in local mode.
-
-Run python -m tests.retrieval after ingestion. See [retrieval results](docs/retrieval.md). This is a development set used during tuning. It checks page retrieval only. Twenty-one automated tests use synthetic data with simulated model calls. See [design](docs/architecture.md).
-
-## Career recommendations
-
-In Alumnx Jobs, sign in with Google, choose Connect through MCP and copy the personal URL. Run Connect Jobs.cmd on Windows to save it under the current Windows user. For deployment, configure ALUMNX_MCP_URL as a server secret. Never include it in chat, commits or logs.
-
-Review skills, education, projects and experience before saving the profile. The optional years_experience field accepts a number including zero. Verify extracted text and remove identifiers. Common emails, phone numbers and links are filtered, but filtering is incomplete. The resume search sends approved professional text to Alumnx. Keyword search sends only the keyword. Stored job evidence can include short profile excerpts, so remove the conversation to erase those copies.
-
-Use GET /v1/messages/{tid}/job-insights with the returned turn ID. The endpoint counts recurring unverified skills and experience gaps across saved cards without rerunning a search. Each card retains the original URL, evidence, group weights, mode and location when available. Keywords alone can return listings with no skills. Show those as unscored. A documented coverage percentage is not a probability of getting hired.
-
-Run python -m app.check_jobs for live synthetic read-only searches. Run python -m app.check_job_chat for a synthetic DOCX through the API, live database and two Gemini sentiment calls. The latter substitutes a temporary identity and deletes its profile and conversation on completion. It does not verify interactive sign-in. Live listings and model charges can change.
-
-## Agent performance
-
-Open Analytics in Start Compass and select All conversations. Stage timings are process-local, so student and desktop processes have separate metrics. Empty Gemini responses count as failures. A restart clears the rolling sample.
-
-## Langfuse Cloud
-
-Create a dedicated Hobby project. Open Settings > API Keys and create a project key pair with read and write access for verification. Run Connect Langfuse.cmd, match the region to the dashboard hostname and paste both keys. Windows encrypts them for this Windows account in .compass.dpapi.langfuse. Never share the file or place keys in frontend code. Restart Compass. Run Test Langfuse.cmd for a synthetic Gemini request and trace read-back. Open Tracing in your project and look for Compass / Answer pipeline.
-
-The backend sends only fixed labels, random trace and span IDs, times and status via OTLP. Export runs in a bounded background queue. Missing credentials disable export. Use Disconnect in the setup form and revoke keys in Langfuse to remove access. Your application stays on loopback. Langfuse Cloud receives telemetry, while the existing AI and database providers continue to handle requests.
-
-## Optional Codex demo
-
-The Codex tracing plugin is separate from Compass application metrics. After installing tracing@codex-observability-plugin, restart Codex and review the Stop hook under /hooks. Only approve it if comfortable with the scope. Use Codex Trace Demo.cmd to start a fresh CLI session with the project keys from the encrypted vault. The launcher scopes tracing to that process and uses a temporary working folder. The plugin can upload prompts, instructions, tool activity, images and responses. Use only made-up examples and avoid sensitive work. Closing the demo ends that session.
-
-## Desktop evaluation lab
-
-Open Evaluation Lab.cmd or choose Evaluation lab in the desktop sidebar. The desktop session alone grants access. Select Latest benchmark for one batch, or a time window for historical results. Click a metric to narrow the chart, then select a bar or a case. CSV exports use the current list filter. The Job quality slider changes the local relevance criterion without rerunning a search.
-
-Run benchmark launches seven Gemini questions and three synthetic Alumnx Jobs profiles. It uses API quota. The test database transactions roll back. Only timings, fixed labels, status and random trace IDs are exported to Langfuse. The local .evaluation.json holds up to 300 benchmark records, including synthetic case evidence. The local .evaluation-cloud.json caches trace metadata for 90 seconds. Both files are excluded from the ZIP and source control. After a fresh install, run the benchmark to generate local labels. Allow for cloud ingestion time and refresh if necessary.
-
-The server reads up to 500 recent observations. Metrics use matching Compass root trace IDs. Only cases with both a cloud trace and a local label can receive quality scores. Repeat runs count separately. Failed generations can still have measurable retrieval, but never count as a supported answer or a successful abstention.
-
-- Retrieval accuracy measures whether the expected source page appears among the five retrieved passages.
-- Groundedness checks whether a normalized short reference occurs in both the answer and a verified source quote. Extra unsupported claims are outside the scope of this check.
-- Hallucination rate measures responses instead of abstentions on two deliberately out-of-scope prompts.
-- Response latency uses nearest-rank P50 on successful pipeline durations in Langfuse. The chart shows P95 of the displayed subset. Job duration includes MCP retrieval and ranking. It excludes subsequent sentiment analysis.
-- Job quality uses five slots per synthetic profile. The default criterion is 60% documented requirement coverage and no known experience gap. This measures fit against a rule. It cannot predict hiring success.
-
-## Ranking comparison
-
-In Evaluation Lab, select Ranking comparison to see the recorded paired job test. This selection is available on the configured machine with the local comparison labels. Regular time filters include all attempts, including partial runs. Each row compares the same current MCP listings and the same one-year synthetic profile. The order-only column uses the original coverage function on the revised top five. The threshold slider affects hit counts, not ordering. Results may change as jobs expire.
-
-For a fresh job-only measurement run python -m app.benchmark --jobs from the backend environment. This records a new measurement for the time filters. The paired comparison remains a historical snapshot. The desktop-only inspector reads cloud IDs and timings and joins local evidence. Neither the résumé nor the listings are sent to Langfuse.
+> Keep local test accounts and the desktop launcher on loopback. Use the authenticated student entry point for hosted deployments.
