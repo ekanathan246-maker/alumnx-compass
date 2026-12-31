@@ -1,0 +1,32 @@
+.gate{min-height:100dvh;display:grid;grid-template-columns:1.05fr 1fr;background:#fcfdfb;padding:16px}
+.poster{position:relative;display:flex;flex-direction:column;isolation:isolate;border-radius:26px;overflow:hidden;background:linear-gradient(168deg,#083834 0%,#10564d 45%,#428f7c 64%,#a1dfd6 78%);color:#fff}
+.poster:before{content:'';position:absolute;inset:0;background:url('./pattern.svg') center/310px;filter:brightness(2);opacity:.12;z-index:-1;mask-image:linear-gradient(black 0%,transparent 76%)}
+.poster .brand{position:absolute;top:4%;left:8%;padding:0}
+.story{margin:auto 8%;position:relative;z-index:1;padding:132px 0 38%}
+.story h1{font-size:clamp(44px,5.35vw,94px);line-height:1.04;letter-spacing:-.06em;margin:24px 0}
+.story em{color:#adf2cd;font-style:normal}
+.story p{font-size:clamp(16px,1.34vw,21px);max-width:440px;color:#ebfff7;text-wrap:pretty}
+.caption{display:flex;align-items:center;gap:10px;font-size:11px;font-weight:700;letter-spacing:2px;color:#b0f1d1}
+.caption i{height:1px;width:32px;background:#b0f1d1}
+.poster .trail{position:absolute;bottom:0;width:100%;height:38%;mask-image:linear-gradient(transparent,black 42%)}
+.access{display:grid;place-items:center}
+.access-inner{width:min(78%,405px)}
+.tabs{display:flex;padding:5px;background:#eef3ef;border-radius:14px;margin-bottom:36px}
+.tabs button{justify-content:center;flex:1;padding:10px;color:#5e736e;font-weight:650}
+.tabs [aria-pressed=true]{background:white;color:#106c59;box-shadow:0 1px 5px #0c4e3820}
+.access h1{font-size:clamp(28px,2.6vw,40px);letter-spacing:-.045em}
+.access p{margin:10px 0 30px;color:#617671;font-size:16px;overflow-wrap:anywhere}
+.gate form:not(.composer){gap:21px}
+.access label{text-transform:none;font-size:14px;gap:9px}
+.passline{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px}
+.passline button{font-weight:650;color:var(--green);font-size:13px;padding:0}
+.entry{background:white;display:flex;align-items:center;border:1px solid #ccdcd5;border-radius:13px;padding:0 10px 0 16px;gap:11px}
+.entry svg{width:18px;color:#799089}
+.entry input:not([hidden]){border:none;outline:0;padding:15px 0;min-width:0}
+.entry:focus-within{border-color:#158772;box-shadow:0 0 0 3px #0d876216}
+.access .primary{padding:16px;margin-top:4px}
+.secure{margin-top:28px;display:flex;gap:6px;justify-content:center;align-items:center;color:#738980;font-size:13px}
+.mailicon{display:inline-flex;background:#d9f6ea;padding:18px;border-radius:50%;margin-bottom:20px;color:#126e57}
+.mobilebrand{display:none}
+.error{font-size:14px;color:#9f3629;background:#fff1ec;border-radius:10px;padding:12px}
+@media(max-width:790px){.gate{display:block;padding:0}.poster{height:24dvh;min-height:148px;max-height:230px;border-radius:0 0 24px 24px}.poster .brand{left:6%;height:68px;z-index:1}.story{display:none}.poster .trail{height:79%}.access{padding:30px 22px}.access-inner{width:min(100%,440px)}.access p{font-size:15px;margin-bottom:24px}.tabs{margin-bottom:25px}}

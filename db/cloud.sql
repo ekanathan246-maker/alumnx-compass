@@ -1,0 +1,11 @@
+CREATE ROLE compass_web LOGIN NOBYPASSRLS NOSUPERUSER NOINHERIT CONNECTION LIMIT 12;
+GRANT USAGE ON SCHEMA compass, extensions TO compass_web;
+GRANT SELECT ON compass.passages TO compass_web;
+GRANT SELECT,INSERT,UPDATE,DELETE ON compass.conversations,compass.turns,compass.profiles,compass.feedback,compass.thread_memory,compass.usage_events TO compass_web;
+CREATE POLICY read_overview ON compass.passages FOR SELECT TO compass_web USING (true);
+CREATE POLICY own_threads ON compass.conversations TO compass_web USING (owner_id=current_setting('compass.student',true));
+CREATE POLICY own_profile ON compass.profiles TO compass_web USING (owner_id=current_setting('compass.student',true));
+CREATE POLICY own_turns ON compass.turns TO compass_web USING (thread IN (SELECT id FROM compass.conversations));
+CREATE POLICY own_memory ON compass.thread_memory TO compass_web USING (thread IN (SELECT id FROM compass.conversations));
+CREATE POLICY own_feedback ON compass.feedback TO compass_web USING (turn_id IN (SELECT id FROM compass.turns));
+CREATE POLICY own_usage ON compass.usage_events TO compass_web USING (turn_id IN (SELECT id FROM compass.turns));
